@@ -1,0 +1,28 @@
+# Flight Pack · Travel Mode
+
+An interactive iOS-framed web prototype for **Flight Pack (Travel Mode)**—a moment-paced travel-day streaming experience for North American travelers and families.
+
+## Features
+
+- **Zero-Friction Default Trip**: Opens directly into `"New York, Spring '26"` (`LAX → JFK · AA 2847`) with Departure, In-Flight, and Arrival queues for **Hovav**, **Maya**, and **Leo**.
+- **Phase-Based Queues**: Switch travelers and trip phases (`Departure`, `In-flight`, `Arrival`), preview **Now Playing / Up Next / Later**, swap or add titles, and see why each pick fits the travel moment.
+- **Live In-Flight View**: Swipe/cycle through the traveler card deck against an atmospheric NYC skyline with live flight telemetry (`Time Left`, `Altitude`, `Speed`, `Outside Temp`, and interactive route milestones).
+- **Plan my Travel**: Scan/upload a boarding pass or pick a sample route (`LAX → JFK`, `SFO → ORD`, `YYZ → MIA`), adjust Departure/In-Flight/Arrival window hours, and toggle or add travelers/kids.
+- **Pre-Flight Download Checklist (PDF)**: Export a printable PDF checklist grouped by traveler and trip phase with runtimes and checkboxes.
+
+## Local Development
+
+```bash
+npm install
+npm run dev
+```
+
+## Build & Vercel Deployment
+
+```bash
+npm run build
+```
+
+1. Push this repository to GitHub.
+2. Import the repository in **Vercel** (Framework Preset: **Vite**, Build Command: `npm run build`, Output Directory: `dist`).
+3. Attach your custom subdomain in **Vercel → Settings → Domains**.
