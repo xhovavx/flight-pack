@@ -25,10 +25,10 @@
   - ✅ When Harry Met Sally… 
   - ✅ Elf 
   - ✅ Enchanted 
-  - 📍 Central Park [spot] — manual: add a licensed photo
-  - 📍 Statue of Liberty [spot] — manual: add a licensed photo
-  - 📍 Empire State Building [spot] — manual: add a licensed photo
-  - 📍 Brooklyn Bridge & DUMBO [spot] — manual: add a licensed photo
+  - 🖼  Central Park [spot]
+  - 🖼  Statue of Liberty [spot]
+  - 🖼  Empire State Building [spot]
+  - 🖼  Brooklyn Bridge & DUMBO [spot]
 
 ## MIA → CDG (Paris) — windows 2.5h / 8.5h / 3h
 - **departure** (7 route-tagged items, ~470 min vs 150 min window)
@@ -58,17 +58,17 @@
 - **arrival** (13 route-tagged items, ~589 min vs 180 min window)
   - ✅ Ratatouille 
   - ✅ The Golden Girls 
-  - 📍 The Louvre [spot] — manual: add a licensed photo
-  - 📍 Eiffel Tower [spot] — manual: add a licensed photo
-  - 📍 Disneyland Paris [spot] — manual: add a licensed photo
-  - 📍 South Beach [spot] — manual: add a licensed photo
-  - 📍 Little Havana [spot] — manual: add a licensed photo
-  - 📍 Vizcaya Museum & Gardens [spot] — manual: add a licensed photo
+  - 🖼  The Louvre [spot]
+  - 🖼  Eiffel Tower [spot]
+  - 🖼  Disneyland Paris [spot]
+  - 🖼  South Beach [spot]
+  - 🖼  Little Havana [spot]
+  - 🖼  Vizcaya Museum & Gardens [spot]
   - ✅ Before Sunset 
   - ✅ Lupin 
   - ✅ The Hunchback of Notre Dame 
-  - 📍 Montmartre & Sacré-Cœur [spot] — manual: add a licensed photo
-  - 📍 Seine River Cruise [spot] — manual: add a licensed photo
+  - 🖼  Montmartre & Sacré-Cœur [spot]
+  - 🖼  Seine River Cruise [spot]
 
 ## SFO → HND/NRT (Tokyo) — windows 3h / 11h / 2.5h
 - **departure** (5 route-tagged items, ~480 min vs 180 min window)
@@ -94,13 +94,13 @@
   - ✅ Spirited Away 
   - ✅ Midnight Diner: Tokyo Stories 
   - ✅ My Neighbor Totoro 
-  - 📍 Senso-ji Temple (Asakusa) [spot] — manual: add a licensed photo
-  - 📍 Shibuya Crossing [spot] — manual: add a licensed photo
-  - 📍 Meiji Shrine [spot] — manual: add a licensed photo
-  - 📍 Tsukiji Outer Market [spot] — manual: add a licensed photo
-  - 📍 Tokyo Skytree [spot] — manual: add a licensed photo
-  - 📍 Ghibli Museum [spot] — manual: add a licensed photo
-  - 📍 Tokyo Disney Resort [spot] — manual: add a licensed photo
+  - 🖼  Senso-ji Temple (Asakusa) [spot]
+  - 🖼  Shibuya Crossing [spot]
+  - 🖼  Meiji Shrine [spot]
+  - 🖼  Tsukiji Outer Market [spot]
+  - 🖼  Tokyo Skytree [spot]
+  - 🖼  Ghibli Museum [spot]
+  - 🖼  Tokyo Disney Resort [spot]
 
 ## LHR → CAI (Cairo) — windows 2.5h / 5h / 3h
 - **departure** (6 route-tagged items, ~626 min vs 150 min window)
@@ -122,18 +122,18 @@
 - **arrival** (8 route-tagged items, ~326 min vs 180 min window)
   - ✅ The Prince of Egypt 
   - ✅ Moon Knight 
-  - 📍 Giza Pyramids & Great Sphinx [spot] — manual: add a licensed photo
-  - 📍 Grand Egyptian Museum [spot] — manual: add a licensed photo
-  - 📍 Egyptian Museum (Tahrir) [spot] — manual: add a licensed photo
-  - 📍 Khan el-Khalili Bazaar [spot] — manual: add a licensed photo
-  - 📍 Citadel of Saladin [spot] — manual: add a licensed photo
-  - 📍 Nile Felucca at Sunset [spot] — manual: add a licensed photo
+  - 🖼  Giza Pyramids & Great Sphinx [spot]
+  - 🖼  Grand Egyptian Museum [spot]
+  - 🖼  Egyptian Museum (Tahrir) [spot]
+  - 🖼  Khan el-Khalili Bazaar [spot]
+  - 🖼  Citadel of Saladin [spot]
+  - 🖼  Nile Felucca at Sunset [spot]
 
 ## Totals (whole catalog)
 - items: 106
-- with any media file: 81
-- placeholder only (gradient + "Preview coming soon"): 25
-- local spots awaiting a manual licensed photo: 25
+- with any media file: 106
+- placeholder only (gradient + "Preview coming soon"): 0
+- local spots awaiting a manual licensed photo: 0
 
 Next steps for real media (needs your approval + TMDB_TOKEN; uses network):
 1. `TMDB_TOKEN=… node scripts/fetch-artwork.mjs --missing` then `node scripts/wire-artwork.mjs`
