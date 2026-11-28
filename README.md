@@ -4,10 +4,10 @@ An interactive iOS-framed web prototype for **Flight Pack (Travel Mode)**—a mo
 
 ## Features
 
-- **Zero-Friction Default Trip**: Opens directly into `"New York, Spring '26"` (`LAX → JFK · AA 2847`) with Departure, In-Flight, and Arrival queues for **Hovav**, **Maya**, and **Leo**.
-- **Phase-Based Queues**: Switch travelers and trip phases (`Departure`, `In-flight`, `Arrival`), preview **Now Playing / Up Next / Later**, swap or add titles, and see why each pick fits the travel moment.
-- **Live In-Flight View**: Swipe/cycle through the traveler card deck against an atmospheric NYC skyline with live flight telemetry (`Time Left`, `Altitude`, `Speed`, `Outside Temp`, and interactive route milestones).
-- **Plan my Travel**: Scan/upload a boarding pass or pick a sample route (`LAX → JFK`, `SFO → ORD`, `YYZ → MIA`), adjust Departure/In-Flight/Arrival window hours, and toggle or add travelers/kids.
+- **Zero-Friction Default Trip**: Opens directly into `"New York, Spring '26"` (`LAX → JFK · AA 2847`) with Departure, In-Flight, and Arrival queues (Pre-Trip view) for **Hovav**, **Buffy**, and **Leo**.
+- **Pre-Trip Queues**: Switch travelers and trip phases (`Departure`, `In-flight`, `Arrival`), preview **Now Playing / Up Next / Later**, swap or add titles, and see why each pick fits the travel moment.
+- **On-Trip View (live in-flight)**: Swipe/cycle through the traveler card deck against an atmospheric NYC skyline with live flight telemetry (`Time Left`, `Altitude`, `Speed`, `Outside Temp`, and interactive route milestones).
+- **Plan my Travel**: Scan/upload a boarding pass or pick a sample route (`LAX → JFK`, `SFO → ORD`, `YYZ → MIA`, `MIA → CDG`), adjust Departure/In-Flight/Arrival window hours, and toggle or add travelers/kids.
 - **Pre-Flight Download Checklist (PDF)**: Export a printable PDF checklist grouped by traveler and trip phase with runtimes and checkboxes.
 
 ## Local Development

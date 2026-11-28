@@ -6,6 +6,8 @@ interface IPhoneFrameProps {
   clockTime?: string;
   airplaneMode?: boolean;
   frameEnabled?: boolean;
+  /** Hide the simulated iOS status bar (e.g. on a real phone, which has its own). */
+  showStatusBar?: boolean;
 }
 
 export const IPhoneFrame: React.FC<IPhoneFrameProps> = ({
@@ -13,6 +15,7 @@ export const IPhoneFrame: React.FC<IPhoneFrameProps> = ({
   clockTime = '9:41',
   airplaneMode = false,
   frameEnabled = true,
+  showStatusBar = true,
 }) => {
   return (
     <div
@@ -22,7 +25,11 @@ export const IPhoneFrame: React.FC<IPhoneFrameProps> = ({
           : 'relative mx-auto w-full max-w-[460px] h-dvh sm:h-[92vh] sm:rounded-[32px] sm:border sm:border-white/10 bg-black overflow-hidden flex flex-col select-none'
       }
     >
+      {/* Respect the real device's top safe area when our simulated bar is hidden */}
+      {!showStatusBar && <div className="shrink-0 bg-black" style={{ height: 'env(safe-area-inset-top)' }} />}
+
       {/* iOS Status Bar */}
+      {showStatusBar && (
       <div className="relative z-40 flex items-center justify-between px-7 pt-3.5 pb-2 text-white shrink-0 bg-black/80 backdrop-blur-md">
         <span className="text-[15px] font-semibold tracking-tight tabular-nums">{clockTime}</span>
 
@@ -55,14 +62,11 @@ export const IPhoneFrame: React.FC<IPhoneFrameProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* App Content */}
       <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">{children}</div>
 
-      {/* iOS Home Indicator */}
-      <div className="relative z-40 py-2 bg-black/90 flex justify-center shrink-0">
-        <div className="w-[134px] h-[4.5px] rounded-full bg-white/85" />
-      </div>
     </div>
   );
 };

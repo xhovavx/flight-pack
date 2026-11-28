@@ -45,6 +45,19 @@
   }
 }
 
+@keyframes slideInDrawer {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-drawer-in {
+  animation: slideInDrawer 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 .animate-sheet-up {
   animation: slideUpSheet 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

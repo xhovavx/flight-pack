@@ -1,14 +1,23 @@
-import React from 'react';
-import { Building2, Clapperboard, Compass, Music2, Sparkles, Tv } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Building2, Clapperboard, Compass, Landmark, MapPin, Mountain, Music2, Pyramid, Sparkles, Sun, Tv } from 'lucide-react';
 import { MediaItem } from '../types/flightPack';
 
 interface ShowArtworkProps {
   media: MediaItem;
   variant?: 'hero' | 'thumb' | 'card';
+  hideBadge?: boolean;
 }
 
-export const ShowArtwork: React.FC<ShowArtworkProps> = ({ media, variant = 'thumb' }) => {
-  const { gradient, accent, badge, motif } = media.artTheme;
+export const ShowArtwork: React.FC<ShowArtworkProps> = ({ media, variant = 'thumb', hideBadge = false }) => {
+  const { gradient, accent, badge: themeBadge, motif } = media.artTheme;
+  const badge = hideBadge ? undefined : themeBadge;
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [media.id, media.artworkUrl]);
+
+  const showImage = Boolean(media.artworkUrl) && !imgError;
 
   const MotifIcon = {
     nyc: Building2,
@@ -17,6 +26,11 @@ export const ShowArtwork: React.FC<ShowArtworkProps> = ({ media, variant = 'thum
     family: Sparkles,
     music: Music2,
     doc: Compass,
+    paris: Landmark,
+    miami: Sun,
+    place: MapPin,
+    tokyo: Mountain,
+    cairo: Pyramid,
   }[motif];
 
   if (variant === 'thumb') {
@@ -24,14 +38,29 @@ export const ShowArtwork: React.FC<ShowArtworkProps> = ({ media, variant = 'thum
       <div
         className={`relative w-[92px] h-[54px] rounded-lg bg-gradient-to-br ${gradient} overflow-hidden shrink-0 border border-white/10 flex items-center justify-center`}
       >
-        <div
-          className="absolute -right-3 -bottom-3 w-14 h-14 rounded-full opacity-25 blur-md"
-          style={{ backgroundColor: accent }}
-        />
-        <MotifIcon className="w-5 h-5 text-white/75 relative z-10" strokeWidth={1.7} />
+        {showImage ? (
+          <>
+            <img
+              src={media.artworkUrl}
+              alt={media.title}
+              loading="lazy"
+              onError={() => setImgError(true)}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-black/10 pointer-events-none" />
+          </>
+        ) : (
+          <>
+            <div
+              className="absolute -right-3 -bottom-3 w-14 h-14 rounded-full opacity-25 blur-md"
+              style={{ backgroundColor: accent }}
+            />
+            <MotifIcon className="w-5 h-5 text-white/75 relative z-10" strokeWidth={1.7} />
+          </>
+        )}
         {badge && (
           <span
-            className="absolute bottom-1 left-1.5 text-[8px] font-bold tracking-wider uppercase px-1 py-[1px] rounded bg-black/55 text-white/90"
+            className="relative z-10 mt-auto mb-1 mr-auto ml-1.5 text-[8px] font-bold tracking-wider uppercase px-1 py-[1px] rounded bg-black/60 text-white/95"
             style={{ borderLeft: `2px solid ${accent}` }}
           >
             {badge}
@@ -47,13 +76,27 @@ export const ShowArtwork: React.FC<ShowArtworkProps> = ({ media, variant = 'thum
         variant === 'hero' ? 'h-[190px]' : 'h-[175px]'
       } bg-gradient-to-br ${gradient} overflow-hidden flex flex-col justify-between p-4`}
     >
-      {/* Atmospheric glow */}
+      {showImage ? (
+        <img
+          src={media.artworkUrl}
+          alt={media.title}
+          loading="lazy"
+          onError={() => setImgError(true)}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      ) : (
+        <div
+          className="absolute -top-10 -right-10 w-48 h-48 rounded-full opacity-25 blur-2xl pointer-events-none"
+          style={{ backgroundColor: accent }}
+        />
+      )}
+
       <div
-        className="absolute -top-10 -right-10 w-48 h-48 rounded-full opacity-25 blur-2xl pointer-events-none"
-        style={{ backgroundColor: accent }}
-      />
-      <div
-        className="absolute bottom-0 inset-x-0 h-24 bg-gradient-to-t from-[#16161a] via-[#16161a]/60 to-transparent pointer-events-none"
+        className={`absolute inset-x-0 bottom-0 pointer-events-none ${
+          showImage
+            ? 'h-16 bg-gradient-to-t from-[#16161a]/80 via-[#16161a]/25 to-transparent'
+            : 'h-24 bg-gradient-to-t from-[#16161a] via-[#16161a]/60 to-transparent'
+        }`}
       />
 
       {/* Subtle skyline / film bars for NYC or Cinema feel */}
@@ -68,7 +111,7 @@ export const ShowArtwork: React.FC<ShowArtworkProps> = ({ media, variant = 'thum
         ) : (
           <span />
         )}
-        <span className="text-[11px] font-medium text-white/70 bg-black/40 px-2 py-0.5 rounded-full backdrop-blur-sm">
+        <span className="text-[11px] font-medium text-white/80 bg-black/40 px-2 py-0.5 rounded-full backdrop-blur-sm">
           {media.genre}
         </span>
       </div>
@@ -77,16 +120,22 @@ export const ShowArtwork: React.FC<ShowArtworkProps> = ({ media, variant = 'thum
       <div className="relative z-10 flex items-end justify-between">
         <div className="flex items-center gap-2">
           <div
-            className="w-8 h-8 rounded-lg bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center"
+            className="w-8 h-8 rounded-lg bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center"
             style={{ color: accent }}
           >
             <MotifIcon className="w-4 h-4" />
           </div>
-          <span className="text-xs font-semibold tracking-wide text-white/85 uppercase">
+          <span className="text-xs font-semibold tracking-wide text-white/90 uppercase drop-shadow">
             {media.show}
           </span>
         </div>
       </div>
+
+      {!media.previewVideoUrl && (
+        <span className="absolute right-3 top-9 z-10 text-[10px] tracking-wide text-white/55">
+          Preview coming soon
+        </span>
+      )}
     </div>
   );
 };

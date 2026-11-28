@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { getMediaById } from '../data/catalog';
 import { Traveler, TripDetails, TripPhase } from '../types/flightPack';
+import { getTravelerRoleLabel } from './avatar';
 
 const PHASE_LABELS: Record<TripPhase, string> = {
   departure: 'DEPARTURE',
@@ -66,7 +67,7 @@ export function exportPreFlightChecklistPdf(trip: TripDetails, travelers: Travel
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(20, 24, 33);
-    doc.text(`${traveler.name} (${traveler.roleLabel})`, margin + 10, y + 17);
+    doc.text(`${traveler.name} (${getTravelerRoleLabel(traveler)})`, margin + 10, y + 17);
 
     const totalItems =
       traveler.queues.departure.length +

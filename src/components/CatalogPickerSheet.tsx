@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, Search, Sparkles, X } from 'lucide-react';
-import { MEDIA_CATALOG } from '../data/catalog';
+import { isEligibleForAge, MEDIA_CATALOG } from '../data/catalog';
 import { AgeGroup, MediaItem, TripPhase } from '../types/flightPack';
 import { ShowArtwork } from './ShowArtwork';
 
@@ -24,7 +24,7 @@ export const CatalogPickerSheet: React.FC<CatalogPickerSheetProps> = ({
   const [query, setQuery] = useState('');
 
   const filtered = MEDIA_CATALOG.filter((item) => {
-    const ageOk = travelerAgeGroup === 'kid' ? item.ageGroup !== 'adult' : true;
+    const ageOk = isEligibleForAge(item, travelerAgeGroup);
     const matchesQuery =
       query.trim() === '' ||
       item.title.toLowerCase().includes(query.toLowerCase()) ||
@@ -51,7 +51,7 @@ export const CatalogPickerSheet: React.FC<CatalogPickerSheetProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="p-1.5 rounded-full bg-white/10 text-zinc-300 hover:text-white"
+          className="p-1.5 rounded-full bg-white/10 text-zinc-300 "
           aria-label="Close"
         >
           <X className="w-4 h-4" />
@@ -81,7 +81,7 @@ export const CatalogPickerSheet: React.FC<CatalogPickerSheetProps> = ({
               key={media.id}
               type="button"
               onClick={() => onSelectMedia(media)}
-              className="w-full rounded-2xl bg-[#151519] border border-white/[0.07] hover:border-blue-400/50 p-2.5 flex items-center gap-3 text-left transition-colors"
+              className="w-full rounded-2xl bg-[#151519] border border-white/[0.07] p-2.5 flex items-center gap-3 text-left transition-colors"
             >
               <ShowArtwork media={media} variant="thumb" />
               <div className="flex-1 min-w-0">

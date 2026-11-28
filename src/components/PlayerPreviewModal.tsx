@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Pause, Play, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { MediaItem, QueueItem } from '../types/flightPack';
-import { ShowArtwork } from './ShowArtwork';
+import { PreviewVideoPlayer } from './PreviewVideoPlayer';
 
 interface PlayerPreviewModalProps {
   media: MediaItem;
@@ -19,10 +19,33 @@ export const PlayerPreviewModal: React.FC<PlayerPreviewModalProps> = ({
   onUpdateProgress,
 }) => {
   const [playing, setPlaying] = useState(true);
-  const [muted, setMuted] = useState(false);
+  const [fadingOut, setFadingOut] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [minutes, setMinutes] = useState(queueItem.watchedMinutes ?? Math.floor(media.runtimeMinutes * 0.35));
 
   const pct = Math.min(100, Math.round((minutes / media.runtimeMinutes) * 100));
+
+  useEffect(() => {
+    if (!fadingOut) return;
+    const timer = window.setTimeout(() => {
+      setFadingOut(false);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [fadingOut]);
+
+  const handleStageToggle = () => {
+    if (playing) {
+      // מעבר למצב pause — מציג את כפתור ה-Play בעדינות
+      setFadingOut(false);
+      setPlaying(false);
+    } else {
+      // מעבר למצב play — מתחיל fade-out של 1.5 שניות
+      setPlaying(true);
+      setFadingOut(true);
+    }
+  };
+
+  const showOverlay = !playing || fadingOut;
 
   return (
     <div className="absolute inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col justify-between p-4 animate-sheet-up">
@@ -37,7 +60,7 @@ export const PlayerPreviewModal: React.FC<PlayerPreviewModalProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="p-2 rounded-full bg-white/10 text-zinc-200 hover:text-white"
+          className="p-2 rounded-full bg-white/10 text-zinc-200 "
           aria-label="Close player"
         >
           <X className="w-4 h-4" />
@@ -45,26 +68,43 @@ export const PlayerPreviewModal: React.FC<PlayerPreviewModalProps> = ({
       </div>
 
       {/* Video Stage */}
-      <div className="relative rounded-2xl overflow-hidden border border-white/15 shadow-2xl">
-        <ShowArtwork media={media} variant="hero" />
-        <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
-          <button
-            type="button"
-            onClick={() => setPlaying((p) => !p)}
-            className="w-16 h-16 rounded-full bg-white/25 backdrop-blur-md border border-white/40 flex items-center justify-center text-white hover:scale-105 transition-transform"
-            aria-label={playing ? 'Pause' : 'Play'}
-          >
+      <div
+        onClick={handleStageToggle}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            handleStageToggle();
+          }
+        }}
+        className="relative rounded-2xl overflow-hidden border border-white/15 shadow-2xl cursor-pointer select-none"
+        aria-label={playing ? 'Pause preview' : 'Play preview'}
+      >
+        <PreviewVideoPlayer media={media} variant="hero" playing={playing} />
+
+        {/* Overlay מופיע רק ב-pause או בזמן 1.5s של fade-out */}
+        <div
+          className={`absolute inset-0 flex items-center justify-center bg-black/20 transition-opacity duration-[800ms] ease-out ${
+            showOverlay ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          } ${fadingOut ? 'pointer-events-none' : ''}`}
+        >
+          <div className="w-14 h-14 rounded-full bg-black/45 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white/90 shadow-lg">
             {playing ? (
-              <Pause className="w-7 h-7 fill-white" />
+              <Play className="w-6 h-6 fill-white/90 ml-0.5" />
             ) : (
-              <Play className="w-7 h-7 fill-white ml-1" />
+              <Pause className="w-6 h-6 fill-white/90" />
             )}
-          </button>
+          </div>
         </div>
+
         <button
           type="button"
-          onClick={() => setMuted((m) => !m)}
-          className="absolute bottom-3 right-3 p-2 rounded-full bg-black/55 text-white border border-white/15"
+          onClick={(e) => {
+            e.stopPropagation();
+            setMuted((m) => !m);
+          }}
+          className="absolute bottom-3 right-3 z-10 p-2 rounded-full bg-black/45 text-white/85 border border-white/15 backdrop-blur-sm transition-colors"
           aria-label={muted ? 'Unmute' : 'Mute'}
         >
           {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -103,7 +143,7 @@ export const PlayerPreviewModal: React.FC<PlayerPreviewModalProps> = ({
             onUpdateProgress(media.runtimeMinutes);
             onClose();
           }}
-          className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-[13px] font-semibold text-white flex items-center justify-center gap-2 transition-colors"
+          className="w-full py-2.5 rounded-xl bg-white/10 text-[13px] font-semibold text-white flex items-center justify-center gap-2 transition-colors"
         >
           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           <span>Mark Watched</span>

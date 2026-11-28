@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Clock,
@@ -12,12 +12,17 @@ import {
 } from 'lucide-react';
 import { ITINERARY_PRESETS } from '../data/defaultTrip';
 import { AgeGroup, Traveler, TripDetails, TripPhase } from '../types/flightPack';
+import { getInitials, getTravelerRoleLabel } from '../utils/avatar';
+import { AvatarModal } from './AvatarModal';
 import { buildQueuesForTraveler, parseItineraryText } from '../utils/queueGenerator';
+import { formatFlightLabel, formatHours, minutesToWindowHours, parseDurationMinutes } from '../utils/duration';
 import { TravelerAvatar } from './TravelerAvatar';
 
 interface PlanTravelSheetProps {
   trip: TripDetails;
   travelers: Traveler[];
+  /** Open straight into the add-traveler form and scroll to it. */
+  initialAddTraveler?: boolean;
   onClose: () => void;
   onSavePlan: (updatedTrip: TripDetails, updatedTravelers: Traveler[], regenerateAll: boolean) => void;
 }
@@ -31,6 +36,7 @@ const AVATAR_PALETTES = [
 export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
   trip,
   travelers,
+  initialAddTraveler = false,
   onClose,
   onSavePlan,
 }) => {
@@ -39,11 +45,56 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
   const [regenerateAll, setRegenerateAll] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
 
-  const [addingTraveler, setAddingTraveler] = useState(false);
+  const [addingTraveler, setAddingTraveler] = useState(initialAddTraveler);
   const [newName, setNewName] = useState('');
   const [newAgeGroup, setNewAgeGroup] = useState<AgeGroup>('adult');
+  const [newPhoto, setNewPhoto] = useState<string | undefined>(undefined);
+  const [avatarModalId, setAvatarModalId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const travelersSectionRef = useRef<HTMLElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!initialAddTraveler) return;
+    travelersSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    nameInputRef.current?.focus({ preventScroll: true });
+  }, [initialAddTraveler]);
+
+  // Photo picker for the new-traveler form only; existing travelers use AvatarModal.
+  const handleNewPhotoSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setNewPhoto(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const updateTraveler = (id: string, patch: (t: Traveler) => Traveler) =>
+    setDraftTravelers((prev) => prev.map((t) => (t.id === id ? patch(t) : t)));
+
+  const handleChangeAgeGroup = (id: string, ageGroup: AgeGroup) =>
+    updateTraveler(id, (t) =>
+      // The owner must stay an adult.
+      t.isOwner && ageGroup === 'kid' ? t : { ...t, ageGroup, isOwner: ageGroup === 'kid' ? false : t.isOwner }
+    );
+
+  // Single-owner rule: ownership moves to this adult and is removed from everyone else.
+  const handleMakeOwner = (id: string) =>
+    setDraftTravelers((prev) =>
+      prev.map((t) => ({ ...t, isOwner: t.id === id && t.ageGroup === 'adult' ? true : false }))
+    );
+
+  const cancelAddTraveler = () => {
+    setNewName('');
+    setNewAgeGroup('adult');
+    setNewPhoto(undefined);
+    setAddingTraveler(false);
+  };
 
   const totalHours =
     draftTrip.windows.departure + draftTrip.windows['in-flight'] + draftTrip.windows.arrival;
@@ -53,10 +104,28 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
       ...prev,
       windows: {
         ...prev.windows,
-        [phase]: Math.min(12, Math.max(1, prev.windows[phase] + delta)),
+        [phase]: Math.min(12, Math.max(1, prev.windows[phase] + delta * 0.5)),
       },
     }));
     setRegenerateAll(true);
+  };
+
+  // Changing the flight duration rescales the in-flight window and refreshes queues on save.
+  const commitDuration = (raw: string) => {
+    const minutes = parseDurationMinutes(raw);
+    if (minutes === null || minutes <= 0) {
+      setScanMessage('Enter a duration like 5h 30m');
+      return;
+    }
+    const label = formatFlightLabel(minutes);
+    if (label === draftTrip.flightDurationLabel) return;
+    setDraftTrip((prev) => ({
+      ...prev,
+      flightDurationLabel: label,
+      windows: { ...prev.windows, 'in-flight': minutesToWindowHours(minutes) },
+    }));
+    setRegenerateAll(true);
+    setScanMessage(null);
   };
 
   const applyPreset = (presetId: string) => {
@@ -99,32 +168,30 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
     if (!trimmed) return;
     const palette = AVATAR_PALETTES[draftTravelers.length % AVATAR_PALETTES.length];
     const id = `traveler-${Date.now()}`;
-    const initials = trimmed
-      .split(' ')
-      .map((s) => s[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
+    const initials = getInitials(trimmed);
 
     const newTraveler: Traveler = {
       id,
       name: trimmed,
-      roleLabel: newAgeGroup === 'kid' ? 'Kid Traveler' : 'Companion',
       ageGroup: newAgeGroup,
       avatarStyle: {
         bg: palette.bg,
         accent: palette.accent,
-        emoji: newAgeGroup === 'kid' ? '🎒' : undefined,
+        photoUrl: newPhoto,
         initials,
       },
       enabled: true,
-      queues: buildQueuesForTraveler(id, newAgeGroup, draftTrip.windows, draftTravelers.length),
+      queues: buildQueuesForTraveler(
+        id,
+        newAgeGroup,
+        draftTrip.windows,
+        draftTravelers.length,
+        { origin: draftTrip.origin, destination: draftTrip.destination }
+      ),
     };
 
     setDraftTravelers((prev) => [...prev, newTraveler]);
-    setNewName('');
-    setNewAgeGroup('adult');
-    setAddingTraveler(false);
+    cancelAddTraveler();
   };
 
   const handleSave = () => {
@@ -145,7 +212,7 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="p-1.5 rounded-full bg-white/10 text-zinc-300 hover:text-white"
+          className="p-1.5 rounded-full bg-white/10 text-zinc-300 "
           aria-label="Close"
         >
           <X className="w-4 h-4" />
@@ -153,13 +220,13 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-4 space-y-5">
-        {/* Scan / Upload Itinerary */}
-        <section className="space-y-2.5">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-4 flex flex-col gap-5">
+        {/* Scan / Upload Itinerary (secondary: sits below the selected trip card) */}
+        <section className="order-2 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[12px] font-semibold text-zinc-300 flex items-center gap-1.5">
-              <ScanLine className="w-3.5 h-3.5 text-blue-400" />
-              Scan or upload itinerary
+            <span className="text-[11px] font-semibold text-zinc-400 flex items-center gap-1.5">
+              <ScanLine className="w-3 h-3 text-blue-400" />
+              Other routes
             </span>
             {scanMessage && (
               <span className="text-[11px] font-medium text-emerald-400">{scanMessage}</span>
@@ -177,10 +244,10 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="w-full py-2.5 px-3 rounded-xl bg-[#16161b] border border-dashed border-white/20 hover:border-blue-400/50 text-[12.5px] font-medium text-zinc-200 flex items-center justify-center gap-2 transition-colors"
+            className="self-start py-1 px-2.5 rounded-full bg-white/5 border border-white/10 text-[11px] font-medium text-zinc-300 flex items-center gap-1.5 transition-colors"
           >
-            <Upload className="w-4 h-4 text-blue-400" />
-            <span>Upload boarding pass or confirmation</span>
+            <Upload className="w-3 h-3 text-blue-400" />
+            <span>Add pass or confirmation</span>
           </button>
 
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -192,7 +259,7 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
                 className={`px-2.5 py-1.5 rounded-lg border text-left shrink-0 transition-colors ${
                   draftTrip.flightNumber === preset.trip.flightNumber
                     ? 'bg-blue-500/15 border-blue-400/40 text-white'
-                    : 'bg-[#151519] border-white/10 text-zinc-300 hover:bg-white/10'
+                    : 'bg-[#151519] border-white/10 text-zinc-300 '
                 }`}
               >
                 <div className="text-[11px] font-semibold">{preset.label}</div>
@@ -203,12 +270,30 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
         </section>
 
         {/* Flight Card */}
-        <section className="rounded-2xl bg-[#141418] border border-white/10 p-3.5 space-y-3">
+        <section className="order-1 rounded-2xl bg-gradient-to-br from-[#1b2547] to-[#141418] border border-blue-400/40 shadow-[0_0_0_1px_rgba(96,165,250,0.15)] p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11.5px] font-semibold text-zinc-400 uppercase tracking-wider">
-              Flight Details
+            <span className="text-[11.5px] font-semibold text-blue-300 uppercase tracking-wider">
+              Selected trip
             </span>
-            <Plane className="w-4 h-4 text-zinc-400" />
+            <span className="text-[11px] font-medium text-zinc-300">
+              {draftTrip.flightNumber} · {draftTrip.dateLabel}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="min-w-0">
+              <div className="text-[22px] font-bold text-white tracking-tight flex items-center gap-2">
+                {draftTrip.origin}
+                <Plane className="w-4 h-4 text-blue-300 rotate-45" />
+                {draftTrip.destination}
+              </div>
+              <div className="text-[12.5px] text-zinc-300 truncate">
+                {draftTrip.title} · {draftTrip.originCity} → {draftTrip.destinationCity}
+              </div>
+            </div>
+            <span className="shrink-0 ml-2 px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-200 text-[11.5px] font-semibold">
+              {draftTrip.flightDurationLabel.replace(' flight', '')}
+            </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
@@ -261,10 +346,13 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
               <span className="text-[10.5px] text-zinc-400">Flight Time</span>
               <input
                 type="text"
-                value={draftTrip.flightDurationLabel.replace(' flight', '')}
-                onChange={(e) =>
-                  setDraftTrip({ ...draftTrip, flightDurationLabel: `${e.target.value} flight` })
-                }
+                key={draftTrip.flightDurationLabel}
+                defaultValue={draftTrip.flightDurationLabel.replace(' flight', '')}
+                onBlur={(e) => commitDuration(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
+                }}
+                placeholder="e.g. 5h 30m"
                 className="mt-1 w-full rounded-lg bg-black/50 border border-white/10 px-2.5 py-1.5 text-[13px] text-white focus:outline-none focus:border-blue-500"
               />
             </label>
@@ -272,14 +360,14 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
         </section>
 
         {/* Trip Window Hours */}
-        <section className="rounded-2xl bg-[#141418] border border-white/10 p-3.5 space-y-3">
+        <section className="order-3 rounded-2xl bg-[#141418] border border-white/10 p-3.5 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[12.5px] font-semibold text-white flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-blue-400" />
               Trip Window
             </span>
             <span className="text-[11px] text-zinc-400">
-              Total {totalHours} hours (incl. airport time)
+              Total {formatHours(totalHours)} (incl. airport time)
             </span>
           </div>
 
@@ -300,18 +388,18 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => adjustWindow(phase.id, -1)}
-                    className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
+                    className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-white"
                     aria-label={`Decrease ${phase.label} hours`}
                   >
                     <Minus className="w-3 h-3" />
                   </button>
-                  <span className="text-[15px] font-bold text-white tabular-nums w-7">
-                    {draftTrip.windows[phase.id]}h
+                  <span className="text-[15px] font-bold text-white tabular-nums w-10 text-center">
+                    {formatHours(draftTrip.windows[phase.id])}
                   </span>
                   <button
                     type="button"
                     onClick={() => adjustWindow(phase.id, 1)}
-                    className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
+                    className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-white"
                     aria-label={`Increase ${phase.label} hours`}
                   >
                     <Plus className="w-3 h-3" />
@@ -323,7 +411,14 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
         </section>
 
         {/* Who's Traveling */}
-        <section className="space-y-2.5">
+        <section ref={travelersSectionRef} className="order-4 space-y-2.5">
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleNewPhotoSelected}
+          />
           <div className="flex items-center justify-between">
             <span className="text-[12.5px] font-semibold text-white flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5 text-blue-400" />
@@ -332,7 +427,7 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
             <button
               type="button"
               onClick={() => setAddingTraveler((v) => !v)}
-              className="text-[11.5px] font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1"
+              className="text-[11.5px] font-semibold text-blue-400 flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" /> Add traveler
             </button>
@@ -340,13 +435,43 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
 
           {addingTraveler && (
             <div className="rounded-xl bg-[#18181f] border border-blue-500/30 p-3 space-y-2.5">
-              <input
-                type="text"
-                placeholder="Traveler name (e.g. Sam)"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                className="w-full rounded-lg bg-black/50 border border-white/15 px-3 py-2 text-[13px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
-              />
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="shrink-0 rounded-full"
+                  aria-label="Choose profile photo"
+                  title="Choose profile photo"
+                >
+                  <TravelerAvatar
+                    size="lg"
+                    traveler={{
+                      id: 'new',
+                      name: newName,
+                      ageGroup: newAgeGroup,
+                      avatarStyle: {
+                        bg: AVATAR_PALETTES[draftTravelers.length % AVATAR_PALETTES.length].bg,
+                        accent: '',
+                        photoUrl: newPhoto,
+                        initials: newName.trim() ? getInitials(newName) : '+',
+                      },
+                      enabled: true,
+                      queues: { departure: [], 'in-flight': [], arrival: [] },
+                    }}
+                  />
+                </button>
+                <input
+                  ref={nameInputRef}
+                  type="text"
+                  placeholder="Traveler name (e.g. Sam)"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleAddTraveler();
+                  }}
+                  className="w-full rounded-lg bg-black/50 border border-white/15 px-3 py-2 text-[13px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                />
+              </div>
               <div className="flex items-center justify-between">
                 <div className="flex gap-1.5">
                   <button
@@ -373,13 +498,22 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleAddTraveler}
-                  className="px-3 py-1.5 rounded-lg bg-[#3b66f5] text-[12px] font-semibold text-white"
-                >
-                  Add
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={cancelAddTraveler}
+                    className="px-3 py-1.5 rounded-lg bg-white/10 text-[12px] font-semibold text-zinc-300 "
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddTraveler}
+                    className="px-3 py-1.5 rounded-lg bg-[#3b66f5] text-[12px] font-semibold text-white"
+                  >
+                    Add
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -390,13 +524,32 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
                 key={traveler.id}
                 type="button"
                 onClick={() => toggleTraveler(traveler.id)}
-                className="w-full rounded-xl bg-[#141418] border border-white/10 px-3 py-2.5 flex items-center justify-between hover:border-white/20 transition-colors"
+                className="w-full rounded-xl bg-[#141418] border border-white/10 px-3 py-2.5 flex items-center justify-between transition-colors"
               >
                 <div className="flex items-center gap-3">
-                  <TravelerAvatar traveler={traveler} size="md" />
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    title="Change profile photo"
+                    aria-label={`Change ${traveler.name}'s profile photo`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAvatarModalId(traveler.id);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setAvatarModalId(traveler.id);
+                      }
+                    }}
+                    className="rounded-full cursor-pointer "
+                  >
+                    <TravelerAvatar traveler={traveler} size="md" />
+                  </span>
                   <div className="text-left">
                     <div className="text-[14px] font-semibold text-white">{traveler.name}</div>
-                    <div className="text-[11px] text-zinc-400">{traveler.roleLabel}</div>
+                    <div className="text-[11px] text-zinc-400">{getTravelerRoleLabel(traveler)}</div>
                   </div>
                 </div>
 
@@ -420,11 +573,29 @@ export const PlanTravelSheet: React.FC<PlanTravelSheetProps> = ({
         <button
           type="button"
           onClick={handleSave}
-          className="w-full py-3 rounded-xl bg-[#3b66f5] hover:bg-[#325ae0] text-[15px] font-semibold text-white shadow-lg transition-colors"
+          className="w-full py-3 rounded-xl bg-[#3b66f5] text-[15px] font-semibold text-white shadow-lg transition-colors"
         >
           {regenerateAll ? 'Update & Refresh Queues' : 'Save Travel Plan'}
         </button>
       </div>
+
+      {(() => {
+        const modalTraveler = draftTravelers.find((t) => t.id === avatarModalId);
+        return modalTraveler ? (
+          <AvatarModal
+            traveler={modalTraveler}
+            onClose={() => setAvatarModalId(null)}
+            onChangePhoto={(url) =>
+              updateTraveler(modalTraveler.id, (t) => ({
+                ...t,
+                avatarStyle: { ...t.avatarStyle, photoUrl: url },
+              }))
+            }
+            onChangeAgeGroup={(g) => handleChangeAgeGroup(modalTraveler.id, g)}
+            onMakeOwner={() => handleMakeOwner(modalTraveler.id)}
+          />
+        ) : null;
+      })()}
     </div>
   );
 };

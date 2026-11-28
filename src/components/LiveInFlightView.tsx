@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Plane, Play } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Menu, Play } from 'lucide-react';
 import { getMediaById } from '../data/catalog';
 import { TELEMETRY_MILESTONES } from '../data/defaultTrip';
+import { flightMinutesFromLabel, formatRemaining } from '../utils/duration';
 import { MediaItem, QueueItem, Traveler, TripDetails } from '../types/flightPack';
 import { ShowArtwork } from './ShowArtwork';
 import { TravelerAvatar } from './TravelerAvatar';
@@ -12,6 +13,8 @@ interface LiveInFlightViewProps {
   activeMilestoneIdx: number;
   onChangeMilestone: (idx: number) => void;
   onBackToQueues: () => void;
+  /** Mobile-only: opens the view/mode menu. */
+  onOpenMenu?: () => void;
   onPlayItem: (travelerId: string, item: QueueItem, media: MediaItem) => void;
 }
 
@@ -21,14 +24,50 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
   activeMilestoneIdx,
   onChangeMilestone,
   onBackToQueues,
+  onOpenMenu,
   onPlayItem,
 }) => {
   const enabledTravelers = travelers.filter((t) => t.enabled);
   const [deckIndex, setDeckIndex] = useState(0);
 
-  const milestone = TELEMETRY_MILESTONES[activeMilestoneIdx] ?? TELEMETRY_MILESTONES[1];
+  // Scale telemetry to the trip: time left follows the chosen flight duration, and
+  // location labels are route-aware unless this is the sample LAX → JFK route.
+  const totalMinutes = flightMinutesFromLabel(trip.flightDurationLabel);
+  const isSampleRoute = trip.origin === 'LAX' && trip.destination === 'JFK';
+  const genericLabels = [
+    `Departed ${trip.originCity}`,
+    'Cruising mid-route',
+    `Approaching ${trip.destinationCity}`,
+    `Descending into ${trip.destination}`,
+  ];
+  const milestones = TELEMETRY_MILESTONES.map((m, idx) => ({
+    ...m,
+    timeLeft: totalMinutes > 0 ? formatRemaining((totalMinutes * (100 - m.progress)) / 100) : m.timeLeft,
+    locationLabel: isSampleRoute ? m.locationLabel : genericLabels[idx] ?? m.locationLabel,
+  }));
+  const milestone = milestones[activeMilestoneIdx] ?? milestones[1];
 
   const safeIndex = enabledTravelers.length > 0 ? deckIndex % enabledTravelers.length : 0;
+
+  // Pick the item for the active flight segment: rotate the in-flight queue by the milestone index,
+  // then fall back to departure and arrival items. Skips items whose media can't be resolved.
+  const resolveSegmentItem = (traveler: Traveler) => {
+    const inFlight = traveler.queues['in-flight'];
+    const start = inFlight.length > 0 ? activeMilestoneIdx % inFlight.length : 0;
+    const candidates = [
+      ...inFlight.slice(start),
+      ...inFlight.slice(0, start),
+      ...traveler.queues.departure,
+      ...traveler.queues.arrival,
+    ];
+    for (const qItem of candidates) {
+      const media = getMediaById(qItem.mediaId);
+      if (media) return { qItem, media };
+    }
+    return undefined;
+  };
+
+  const hasAnyContent = enabledTravelers.some((t) => resolveSegmentItem(t));
 
   const nextCard = () => {
     if (enabledTravelers.length <= 1) return;
@@ -48,23 +87,31 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
           <button
             type="button"
             onClick={onBackToQueues}
-            className="p-1.5 -ml-1.5 rounded-full text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
-            aria-label="Back to phase queues"
+            className="p-1.5 -ml-1.5 rounded-full text-zinc-300 transition-colors"
+            aria-label="Back to Pre-Trip"
           >
             <ArrowLeft className="w-4.5 h-4.5" />
           </button>
           <div className="min-w-0">
             <h1 className="text-[16px] font-bold text-white truncate">{trip.title}</h1>
             <p className="text-[11.5px] text-zinc-400">
-              {trip.origin} → {trip.destination} · In-Flight
+              {trip.origin} → {trip.destination} · On-Trip
             </p>
           </div>
         </div>
 
-        <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10.5px] font-semibold text-emerald-300 flex items-center gap-1 shrink-0">
-          <Plane className="w-3 h-3" />
-          Offline Synced
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenMenu && (
+            <button
+              type="button"
+              onClick={onOpenMenu}
+              className="p-1.5 rounded-full bg-white/10 border border-white/10 text-zinc-200 transition-colors"
+              aria-label="Open menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Atmospheric Destination Skyline Backdrop */}
@@ -89,13 +136,18 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
         {/* Traveler Card Stack */}
         <div className="relative z-20 flex-1 flex flex-col justify-center px-4 pt-4 pb-2">
           <div className="relative h-[296px] w-full">
+            {!hasAnyContent && (
+              <div className="absolute inset-y-0 left-0 right-5 rounded-2xl bg-[#141418] border border-white/15 flex items-center justify-center text-[13px] text-zinc-400">
+                No in-flight content queued
+              </div>
+            )}
             {enabledTravelers.map((traveler, idx) => {
               const offset = (idx - safeIndex + enabledTravelers.length) % enabledTravelers.length;
               const isFront = offset === 0;
-              const qItem = traveler.queues['in-flight'][0] ?? traveler.queues.departure[0];
-              const media = qItem ? getMediaById(qItem.mediaId) : undefined;
+              const resolved = resolveSegmentItem(traveler);
 
-              if (!qItem || !media) return null;
+              if (!resolved) return null;
+              const { qItem, media } = resolved;
 
               // Stack positioning matching Group 54 / Frame 23
               const translateX = offset === 0 ? 0 : offset === 1 ? 26 : 44;
@@ -118,11 +170,11 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
                     opacity,
                   }}
                   className={`absolute inset-y-0 left-0 right-5 rounded-2xl bg-[#141418] border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.75)] overflow-hidden transition-all duration-300 ease-out flex flex-col ${
-                    isFront ? 'cursor-default' : 'cursor-pointer hover:brightness-110'
+                    isFront ? 'cursor-default' : 'cursor-pointer '
                   }`}
                 >
                   <div className="relative">
-                    <ShowArtwork media={media} variant="card" />
+                    <ShowArtwork media={media} variant="card" hideBadge />
 
                     {/* Traveler Pill Overlay */}
                     <div className="absolute top-3 left-3 flex items-center gap-2 pr-3 pl-1 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15">
@@ -139,7 +191,7 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
                           onPlayItem(traveler.id, qItem, media);
                         }}
                         aria-label={`Play ${media.title} for ${traveler.name}`}
-                        className="absolute right-3 bottom-3 w-11 h-11 rounded-full bg-white/20 backdrop-blur-md border border-white/35 flex items-center justify-center text-white hover:scale-105 hover:bg-white/30 transition-all shadow-lg"
+                        className="absolute right-3 bottom-3 w-11 h-11 rounded-full bg-white/20 backdrop-blur-md border border-white/35 flex items-center justify-center text-white transition-all shadow-lg"
                       >
                         <Play className="w-5 h-5 fill-white ml-0.5" />
                       </button>
@@ -164,7 +216,7 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
                           : `${media.runtimeMinutes} min left`}
                       </span>
                       <span className="text-[11px] text-blue-400 font-medium">
-                        {traveler.ageGroup === 'kid' ? 'Kids Queue' : 'In-Flight Pick'}
+                        {traveler.ageGroup === 'kid' ? 'Kids Pick' : 'On-Trip Pick'}
                       </span>
                     </div>
                   </div>
@@ -194,7 +246,7 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
                 <button
                   type="button"
                   onClick={prevCard}
-                  className="p-1.5 rounded-full bg-black/50 border border-white/15 text-zinc-200 hover:text-white"
+                  className="p-1.5 rounded-full bg-black/50 border border-white/15 text-zinc-200 "
                   aria-label="Previous traveler"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -202,7 +254,7 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
                 <button
                   type="button"
                   onClick={nextCard}
-                  className="p-1.5 rounded-full bg-black/50 border border-white/15 text-zinc-200 hover:text-white"
+                  className="p-1.5 rounded-full bg-black/50 border border-white/15 text-zinc-200 "
                   aria-label="Next traveler"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -259,7 +311,7 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
               </div>
 
               <div className="flex items-center justify-between gap-1 pt-0.5">
-                {TELEMETRY_MILESTONES.map((m, idx) => (
+                {milestones.map((m, idx) => (
                   <button
                     key={m.locationLabel}
                     type="button"
@@ -267,10 +319,15 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
                     className={`px-2 py-1 rounded-md text-[10px] font-medium transition-colors ${
                       idx === activeMilestoneIdx
                         ? 'bg-white/15 text-white'
-                        : 'text-zinc-500 hover:text-zinc-300'
+                        : 'text-zinc-500 '
                     }`}
                   >
-                    {m.locationLabel.replace('Currently over ', '').replace('Descending into ', '→ ')}
+                    {m.locationLabel
+                      .replace('Currently over ', '')
+                      .replace('Descending into ', '→ ')
+                      .replace('Approaching ', '')
+                      .replace('Departed ', '')
+                      .replace('Cruising mid-route', 'Mid-route')}
                   </button>
                 ))}
               </div>
