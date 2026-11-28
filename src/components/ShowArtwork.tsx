@@ -131,7 +131,7 @@ export const ShowArtwork: React.FC<ShowArtworkProps> = ({ media, variant = 'thum
         </div>
       </div>
 
-      {!media.previewVideoUrl && (
+      {!media.previewVideoUrl && !showImage && (
         <span className="absolute right-3 top-9 z-10 text-[10px] tracking-wide text-white/55">
           Preview coming soon
         </span>

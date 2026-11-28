@@ -17,6 +17,7 @@ fs.mkdirSync(tmpDir, { recursive: true });
 
 let items = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const forceAll = process.argv.includes('--force');
+const useSections = process.argv.includes('--sections');
 
 // Optional filters: --only=id1,id2 · --route=lax-jfk|mia-cdg|sfo-hnd|lhr-cai
 const onlyArg = process.argv.find((a) => a.startsWith('--only='))?.split('=')[1];
@@ -72,9 +73,11 @@ for (const item of items) {
         '-o',
         tmpSource,
         '--no-warnings',
+        // --sections: download only the needed slice (for very long videos that time out otherwise)
+        ...(useSections ? ['--download-sections', `*${startSec}-${startSec + durationSec + 3}`] : []),
         item.youtubeUrl,
       ],
-      { stdio: 'pipe', timeout: 90000 }
+      { stdio: 'pipe', timeout: useSections ? 180000 : 90000 }
     );
 
     if (!fs.existsSync(tmpSource)) {
@@ -87,7 +90,7 @@ for (const item of items) {
       [
         '-y',
         '-ss',
-        String(startSec),
+        String(useSections ? 0 : startSec),
         '-i',
         tmpSource,
         '-t',

@@ -12,9 +12,10 @@ const onlyArg = process.argv.find((a) => a.startsWith('--only='))?.split('=')[1]
 const routeArg = process.argv.find((a) => a.startsWith('--route='))?.split('=')[1];
 
 // Parses the catalog with a block-aware parser (the old order-dependent regex could merge items).
-// Local spots (kind: 'place') have no video, so they are skipped.
+// Local spots (kind: 'place') are skipped by default; pass --places to also find a travel clip for each.
+const INCLUDE_PLACES = process.argv.includes('--places');
 let items = loadCatalogItems()
-  .filter((i) => i.kind !== 'place' && i.title && i.show)
+  .filter((i) => (INCLUDE_PLACES || i.kind !== 'place') && i.title && i.show)
   .map((i) => ({ id: i.id, title: i.title, show: i.show, episodeLabel: i.episodeLabel ?? '', kind: i.kind }));
 if (onlyArg) {
   const ids = onlyArg.split(',').map((s) => s.trim());
@@ -32,6 +33,11 @@ const isSeriesLevel = (item) => /^Series\b/.test(item.episodeLabel);
 function buildSearchQuery(item) {
   if (item.show === 'Saturday Night Live') {
     return `${item.title} SNL monologue sketch`;
+  }
+  if (item.kind === 'place') {
+    // "Local Spot · Paris" → "Paris"
+    const city = item.show.split('·')[1]?.trim() ?? '';
+    return `${item.title} ${city} travel video 4K`;
   }
   if (isSeriesLevel(item)) {
     return `${item.title} season 1 official trailer`;
@@ -111,7 +117,7 @@ for (const item of items) {
     durationSec: prev?.durationSec ?? 9,
     // A human should confirm series-level picks (no specific episode) before building the clip.
     // (Separate from `needsReview`, which means "search again"; delete this key once you've checked the clip.)
-    ...(isSeriesLevel(item) && youtubeUrl ? { reviewRecommended: prev?.reviewRecommended ?? true } : {}),
+    ...((isSeriesLevel(item) || item.kind === 'place') && youtubeUrl ? { reviewRecommended: prev?.reviewRecommended ?? true } : {}),
   });
 }
 
@@ -133,4 +139,4 @@ const noUrl = merged.filter((m) => !m.youtubeUrl).map((m) => m.id);
 console.log(`\n✨ ה-manifest נשמר ב-${manifestPath} (${merged.length} פריטים, ${manifest.length} עובדו עכשיו).`);
 console.log(`needs review (series-level picks): ${needReview.length}${needReview.length ? ' → ' + needReview.join(', ') : ''}`);
 console.log(`no URL found: ${noUrl.length}${noUrl.length ? ' → ' + noUrl.join(', ') : ''}`);
-console.log('local spots (place-*) are skipped: no video.');
+console.log(INCLUDE_PLACES ? 'local spots included (--places): review those clips.' : 'local spots (place-*) skipped; use --places to include them.');
