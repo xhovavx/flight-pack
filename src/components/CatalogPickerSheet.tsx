@@ -9,6 +9,8 @@ interface CatalogPickerSheetProps {
   travelerName: string;
   travelerAgeGroup: AgeGroup;
   isSwap: boolean;
+  /** Titles already scheduled for this traveler anywhere in the trip (can't be added twice). */
+  queuedMediaIds: Set<string>;
   onSelectMedia: (media: MediaItem) => void;
   onClose: () => void;
 }
@@ -18,6 +20,7 @@ export const CatalogPickerSheet: React.FC<CatalogPickerSheetProps> = ({
   travelerName,
   travelerAgeGroup,
   isSwap,
+  queuedMediaIds,
   onSelectMedia,
   onClose,
 }) => {
@@ -76,12 +79,14 @@ export const CatalogPickerSheet: React.FC<CatalogPickerSheetProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-3 space-y-2.5">
         {filtered.map((media) => {
           const phaseFit = media.phases.includes(phase);
+          const alreadyQueued = queuedMediaIds.has(media.id);
           return (
             <button
               key={media.id}
               type="button"
               onClick={() => onSelectMedia(media)}
-              className="w-full rounded-2xl bg-[#151519] border border-white/[0.07] p-2.5 flex items-center gap-3 text-left transition-colors"
+              disabled={alreadyQueued}
+              className={`w-full rounded-2xl bg-[#151519] border border-white/[0.07] p-2.5 flex items-center gap-3 text-left transition-colors ${alreadyQueued ? "opacity-50" : ""}`}
             >
               <ShowArtwork media={media} variant="thumb" />
               <div className="flex-1 min-w-0">
@@ -100,9 +105,13 @@ export const CatalogPickerSheet: React.FC<CatalogPickerSheetProps> = ({
                 </p>
                 <p className="text-[11px] text-zinc-500 truncate mt-0.5">{media.momentFit}</p>
               </div>
-              <div className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white shrink-0">
-                <Plus className="w-4 h-4" />
-              </div>
+              {alreadyQueued ? (
+                <span className="shrink-0 text-[10.5px] font-semibold text-emerald-400">In trip</span>
+              ) : (
+                <div className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white shrink-0">
+                  <Plus className="w-4 h-4" />
+                </div>
+              )}
             </button>
           );
         })}

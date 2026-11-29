@@ -1,12 +1,18 @@
-import React, { useEffect } from 'react';
-import { BookOpen, Check, Download, Plane, TicketsPlane, Tv, UserPlus, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, Check, Download, Mail, Plane, TicketsPlane, Tv, UserPlus, X } from 'lucide-react';
 import { Traveler } from '../types/flightPack';
 import { getTravelerRoleLabel } from '../utils/avatar';
+import { HNMark, LinkedInIcon } from './BrandMarks';
 import { TravelerAvatar } from './TravelerAvatar';
 
 export type ViewMode = 'queues' | 'in-flight';
 
+const DRAWER_MS = 280;
+
 interface MenuDrawerProps {
+  open: boolean;
+  /** Real mobile viewport only: branding, links and version (desktop shows them in the corner badge). */
+  showFooter: boolean;
   travelers: Traveler[];
   activeTravelerId: string;
   viewMode: ViewMode;
@@ -15,7 +21,7 @@ interface MenuDrawerProps {
   onOpenDownloads: () => void;
   onOpenTripPlan: () => void;
   onAddTraveler: () => void;
-  onOpenCaseStudy: () => void;
+  onOpenAbout: () => void;
   onClose: () => void;
 }
 
@@ -46,6 +52,8 @@ const NavRow: React.FC<{
 
 /** Right-side slide-over menu: switch traveler, switch view, open downloads / trip plan. */
 export const MenuDrawer: React.FC<MenuDrawerProps> = ({
+  open,
+  showFooter,
   travelers,
   activeTravelerId,
   viewMode,
@@ -54,27 +62,62 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onOpenDownloads,
   onOpenTripPlan,
   onAddTraveler,
-  onOpenCaseStudy,
+  onOpenAbout,
   onClose,
 }) => {
+  // Stay mounted through the exit transition: `rendered` controls mounting, `shown` drives the
+  // slide (translate-x) and backdrop fade so both opening and closing animate.
+  const [rendered, setRendered] = useState(open);
+  const [shown, setShown] = useState(false);
+
   useEffect(() => {
+    if (open) {
+      setRendered(true);
+      // Two frames so the closed state paints first and the transition actually runs.
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setShown(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    }
+    setShown(false);
+    const t = setTimeout(() => setRendered(false), DRAWER_MS);
+    return () => clearTimeout(t);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [open, onClose]);
+
+  if (!rendered) return null;
 
   const enabled = travelers.filter((t) => t.enabled);
 
   return (
-    <div className="absolute inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]" onClick={onClose}>
+    <div
+      className={`absolute inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px] transition-opacity ease-out motion-reduce:transition-none ${
+        shown ? 'opacity-100' : 'opacity-0 pointer-events-none'
+      }`}
+      style={{ transitionDuration: `${DRAWER_MS}ms`, WebkitTapHighlightColor: 'transparent' }}
+      onClick={onClose}
+    >
       <aside
         role="dialog"
         aria-label="Menu"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className="h-full w-[82%] max-w-[320px] bg-[#101014] border-l border-white/10 shadow-2xl flex flex-col animate-drawer-in"
+        style={{ transitionDuration: `${DRAWER_MS}ms`, touchAction: 'manipulation' }}
+        className={`h-full w-[82%] max-w-[320px] bg-[#101014] border-l border-white/10 shadow-2xl flex flex-col transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          shown ? 'translate-x-0' : 'translate-x-full'
+        }`}
       >
         <div className="px-4 pt-3 pb-3 flex items-center justify-between border-b border-white/10 shrink-0">
           <span className="text-[16px] font-bold text-white">Menu</span>
@@ -88,7 +131,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-4 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-4 py-4 space-y-5">
           <section>
             <SectionLabel>Traveler</SectionLabel>
             <div className="space-y-1.5">
@@ -156,10 +199,55 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           <section className="space-y-2">
             <SectionLabel>More</SectionLabel>
             <NavRow icon={<Download className="w-4 h-4 text-emerald-400" />} label="Downloads" onClick={onOpenDownloads} />
-            <NavRow icon={<TicketsPlane className="w-4 h-4 text-blue-400" />} label="Trip Plan" onClick={onOpenTripPlan} />
-            <NavRow icon={<BookOpen className="w-4 h-4 text-zinc-300" />} label="Case Study" onClick={onOpenCaseStudy} />
+            <NavRow icon={<TicketsPlane className="w-4 h-4 text-blue-400" />} label="Trip Details" onClick={onOpenTripPlan} />
+            <NavRow icon={<BookOpen className="w-4 h-4 text-zinc-300" />} label="About" onClick={onOpenAbout} />
           </section>
         </div>
+
+        {/* Footer: branding, links and version */}
+        {showFooter && (
+          <footer
+            className="shrink-0 border-t border-white/10 px-4 pt-3 space-y-2.5"
+            style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <a
+                  href="https://www.hovavnuriel.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Hovav Nuriel"
+                  className="inline-flex"
+                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                >
+                  <HNMark size={24} />
+                </a>
+                <a
+                  href="https://www.linkedin.com/in/hovav"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Hovav Nuriel on LinkedIn"
+                  className="w-8 h-8 inline-flex items-center justify-center rounded-full text-zinc-400"
+                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                >
+                  <LinkedInIcon size={16} />
+                </a>
+              </div>
+              <a
+                href="https://www.hovavnuriel.com/contact"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 h-8 inline-flex items-center gap-1.5 rounded-full text-[12px] font-medium text-zinc-400"
+                style={{ WebkitTapHighlightColor: 'transparent' }}
+              >
+                <Mail className="w-3.5 h-3.5" /> Contact
+              </a>
+            </div>
+            <p className="text-center text-[11px] font-medium tracking-wide text-zinc-500 tabular-nums">
+              Flight Pack {__APP_VERSION__}
+            </p>
+          </footer>
+        )}
       </aside>
     </div>
   );

@@ -14,6 +14,20 @@ export interface TripRoute {
 export const fillMinutesOf = (m: MediaItem): number =>
   m.kind === 'place' ? m.fillMinutes ?? DEFAULT_PLACE_FILL_MINUTES : m.runtimeMinutes;
 
+/** Keeps the first occurrence of each title across all phases (a title is scheduled once per trip). */
+export function dedupeQueues(queues: Record<TripPhase, QueueItem[]>): Record<TripPhase, QueueItem[]> {
+  const seen = new Set<string>();
+  const out: Record<TripPhase, QueueItem[]> = { departure: [], 'in-flight': [], arrival: [] };
+  for (const phase of PHASES) {
+    out[phase] = queues[phase].filter((q) => {
+      if (seen.has(q.mediaId)) return false;
+      seen.add(q.mediaId);
+      return true;
+    });
+  }
+  return out;
+}
+
 /**
  * Builds a moment-paced queue for a traveler across Departure, In-Flight, and Arrival,
  * filling each window (hours, 0.5 steps) with age-suitable content tied to the route.
@@ -39,12 +53,18 @@ export function buildQueuesForTraveler(
     return true;
   };
 
-  // Local relevance: destination match, or origin match during Departure.
-  const relevance = (item: MediaItem, phase: TripPhase): number => {
-    if (!route || !item.destinations?.length) return 1;
-    if (item.destinations.includes(route.destination)) return 0;
-    if (phase === 'departure' && item.destinations.includes(route.origin)) return 0;
-    return 1;
+  // Relevance score (higher = scheduled earlier):
+  //  +100 set in the trip's destination · +80 set in the origin city during Departure
+  //  +20  purpose-made for kids (kid travelers only) · +5 this is the item's primary phase
+  // So destination-tied kid titles (e.g. The Prince of Egypt on a Cairo trip) beat generic picks.
+  const score = (item: MediaItem, phase: TripPhase): number => {
+    let s = 0;
+    const tags = item.destinations ?? [];
+    if (route && tags.includes(route.destination)) s += 100;
+    else if (route && phase === 'departure' && tags.includes(route.origin)) s += 80;
+    if (ageGroup === 'kid' && item.ageGroup === 'kid') s += 20;
+    if (item.phases[0] === phase) s += 5;
+    return s;
   };
 
   PHASES.forEach((phase, phaseIdx) => {
@@ -60,7 +80,7 @@ export function buildQueuesForTraveler(
     const byRelevance = (list: MediaItem[]) =>
       rotate(list)
         .map((item, idx) => ({ item, idx }))
-        .sort((a, b) => relevance(a.item, phase) - relevance(b.item, phase) || a.idx - b.idx)
+        .sort((a, b) => score(b.item, phase) - score(a.item, phase) || a.idx - b.idx)
         .map((x) => x.item);
 
     let ordered = byRelevance(inPhase);

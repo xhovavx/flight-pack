@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Menu, Play } from 'lucide-react';
 import { getMediaById } from '../data/catalog';
 import { TELEMETRY_MILESTONES } from '../data/defaultTrip';
 import { flightMinutesFromLabel, formatRemaining } from '../utils/duration';
 import { MediaItem, QueueItem, Traveler, TripDetails } from '../types/flightPack';
+import { DestinationSilhouette } from './DestinationSilhouette';
 import { ShowArtwork } from './ShowArtwork';
 import { TravelerAvatar } from './TravelerAvatar';
 
@@ -12,6 +13,9 @@ interface LiveInFlightViewProps {
   travelers: Traveler[];
   activeMilestoneIdx: number;
   onChangeMilestone: (idx: number) => void;
+  /** The app's active traveler: their card is always on top of the stack. */
+  activeTravelerId: string;
+  onSelectTraveler: (id: string) => void;
   onBackToQueues: () => void;
   /** Mobile-only: opens the view/mode menu. */
   onOpenMenu?: () => void;
@@ -23,12 +27,13 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
   travelers,
   activeMilestoneIdx,
   onChangeMilestone,
+  activeTravelerId,
+  onSelectTraveler,
   onBackToQueues,
   onOpenMenu,
   onPlayItem,
 }) => {
   const enabledTravelers = travelers.filter((t) => t.enabled);
-  const [deckIndex, setDeckIndex] = useState(0);
 
   // Scale telemetry to the trip: time left follows the chosen flight duration, and
   // location labels are route-aware unless this is the sample LAX → JFK route.
@@ -47,7 +52,13 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
   }));
   const milestone = milestones[activeMilestoneIdx] ?? milestones[1];
 
-  const safeIndex = enabledTravelers.length > 0 ? deckIndex % enabledTravelers.length : 0;
+  // The front card is always the app's active traveler (controlled, so it never reverts to the first one).
+  const activeIdx = enabledTravelers.findIndex((t) => t.id === activeTravelerId);
+  const safeIndex = activeIdx >= 0 ? activeIdx : 0;
+  const selectIndex = (idx: number) => {
+    const t = enabledTravelers[idx];
+    if (t) onSelectTraveler(t.id);
+  };
 
   // Pick the item for the active flight segment: rotate the in-flight queue by the milestone index,
   // then fall back to departure and arrival items. Skips items whose media can't be resolved.
@@ -71,12 +82,12 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
 
   const nextCard = () => {
     if (enabledTravelers.length <= 1) return;
-    setDeckIndex((prev) => (prev + 1) % enabledTravelers.length);
+    selectIndex((safeIndex + 1) % enabledTravelers.length);
   };
 
   const prevCard = () => {
     if (enabledTravelers.length <= 1) return;
-    setDeckIndex((prev) => (prev - 1 + enabledTravelers.length) % enabledTravelers.length);
+    selectIndex((safeIndex - 1 + enabledTravelers.length) % enabledTravelers.length);
   };
 
   return (
@@ -116,24 +127,21 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
 
       {/* Atmospheric Destination Skyline Backdrop */}
       <div className="relative flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
-        {/* Sunset Sky Gradient */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#1e293b] via-[#7c3f34]/60 to-[#090a0f] pointer-events-none" />
-        <div className="absolute top-12 left-1/2 -translate-x-1/2 w-[340px] h-[220px] rounded-full bg-amber-500/20 blur-3xl pointer-events-none" />
+        {/* Layer 1 — background: clean two-tone gradient only (no artwork, no glow) */}
+        <div
+          data-layer="background"
+          className="absolute inset-0 bg-gradient-to-b from-[#1e293b] via-[#7c3f34]/60 to-[#090a0f] pointer-events-none"
+        />
 
-        {/* Subtle Stylized City Skyline Silhouette */}
-        <svg
-          viewBox="0 0 400 220"
-          preserveAspectRatio="none"
-          className="absolute inset-x-0 bottom-24 w-full h-56 opacity-45 pointer-events-none"
-          aria-hidden="true"
-        >
-          <path
-            d="M0,220 L0,155 L18,155 L18,125 L35,125 L35,165 L52,165 L52,95 L70,95 L70,138 L88,138 L88,75 L96,75 L100,45 L104,75 L112,75 L112,145 L132,145 L132,102 L156,102 L156,130 L175,130 L175,62 L198,62 L198,118 L218,118 L218,88 L242,88 L242,140 L262,140 L262,55 L270,55 L274,30 L278,55 L286,55 L286,122 L310,122 L310,100 L334,100 L334,145 L356,145 L356,115 L378,115 L378,150 L400,150 L400,220 Z"
-            fill="#0b0d14"
-          />
-        </svg>
+        {/* Layer 2 — foreground artwork: monochrome semi-transparent dark-grey destination silhouette */}
+        {/* The silhouette sits low in the viewport, BEHIND the card stack (z-20) and partly hidden by the
+            bottom HUD, so it reads as scenery between the layers rather than floating over the cards. */}
+        <DestinationSilhouette
+          destination={trip.destination}
+          className="absolute inset-x-0 bottom-24 w-full h-56 z-10"
+        />
 
-        {/* Traveler Card Stack */}
+        {/* Traveler Card Stack (original, higher position) */}
         <div className="relative z-20 flex-1 flex flex-col justify-center px-4 pt-4 pb-2">
           <div className="relative h-[296px] w-full">
             {!hasAnyContent && (
@@ -159,10 +167,23 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
               return (
                 <div
                   key={traveler.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={
+                    isFront
+                      ? `Watch ${media.title} for ${traveler.name}`
+                      : `Bring ${traveler.name}'s card to the front`
+                  }
                   onClick={() => {
-                    if (!isFront) {
-                      setDeckIndex(idx);
-                    }
+                    // Back cards come to the front; the front card opens its player.
+                    if (isFront) onPlayItem(traveler.id, qItem, media);
+                    else selectIndex(idx);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    if (isFront) onPlayItem(traveler.id, qItem, media);
+                    else selectIndex(idx);
                   }}
                   style={{
                     transform: `translateX(${translateX}px) translateY(${translateY}px) scale(${scale})`,
@@ -170,8 +191,9 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
                     opacity,
                   }}
                   className={`absolute inset-y-0 left-0 right-5 rounded-2xl bg-[#141418] border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.75)] overflow-hidden transition-all duration-300 ease-out flex flex-col ${
-                    isFront ? 'cursor-default' : 'cursor-pointer '
+                    isFront ? 'cursor-pointer' : 'cursor-pointer'
                   }`}
+                  data-front={isFront ? 'true' : undefined}
                 >
                   <div className="relative">
                     <ShowArtwork media={media} variant="card" hideBadge />
@@ -233,7 +255,7 @@ export const LiveInFlightView: React.FC<LiveInFlightViewProps> = ({
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setDeckIndex(idx)}
+                    onClick={() => selectIndex(idx)}
                     className={`h-1.5 rounded-full transition-all ${
                       idx === safeIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/30'
                     }`}

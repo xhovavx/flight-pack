@@ -54,11 +54,12 @@ export const IPhoneFrame: React.FC<IPhoneFrameProps> = ({
           )}
           <Wifi className={`w-3.5 h-3.5 ${airplaneMode ? 'text-white/35' : 'text-white'}`} strokeWidth={2.3} />
           {/* Battery */}
-          <div className="flex items-center">
-            <div className="w-[22px] h-[11px] rounded-[3.5px] border border-white/80 p-[1.5px] flex items-center">
-              <div className="w-full h-full bg-white rounded-[1.5px]" />
+          {/* Battery — chunky full-pill style: thicker body, near-full fill, rounded terminal */}
+          <div className="flex items-center" role="img" aria-label="Battery full">
+            <div className="w-[27px] h-[13px] rounded-[4.5px] border-[1.5px] border-white/45 p-[1.5px] flex items-center">
+              <div className="w-full h-full bg-white rounded-[2.5px]" />
             </div>
-            <div className="w-[1.5px] h-[4px] bg-white/70 rounded-r-sm ml-[1px]" />
+            <div className="w-[2px] h-[5px] bg-white/45 rounded-r-[1.5px] ml-[1px]" />
           </div>
         </div>
       </div>

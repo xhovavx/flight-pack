@@ -89,7 +89,7 @@ export const DEFAULT_TRAVELERS: Traveler[] = [
       bg: 'from-emerald-500 to-teal-600',
       accent: '#34d399',
       initials: 'LE',
-      photoUrl: '/media/avatars/kid.png',
+      photoUrl: '/media/avatars/aloni.jpeg',
     },
     enabled: true,
     queues: {
@@ -104,7 +104,7 @@ export const DEFAULT_TRAVELERS: Traveler[] = [
       ],
       arrival: [
         { instanceId: 'l-arr-1', mediaId: 'mary-poppins-1964', downloaded: true },
-        { instanceId: 'l-arr-2', mediaId: 'paddington-2', downloaded: true },
+        { instanceId: 'l-arr-2', mediaId: 'elf-2003', downloaded: true },
       ],
     },
   },
