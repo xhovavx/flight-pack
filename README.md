@@ -38,3 +38,7 @@ npm run build
 1. Push this repository to GitHub.
 2. Import the repository in **Vercel** (Framework Preset: **Vite**, Build Command: `npm run build`, Output Directory: `dist`).
 3. Attach your custom subdomain in **Vercel → Settings → Domains**.
+
+---
+
+Designed and built by [Hovav Nuriel](https://www.hovavnuriel.com), Head of Product Design · [Case study](https://www.hovavnuriel.com/thoughts/flight-pack-rethinking-travel-day-streaming) · [LinkedIn](https://www.linkedin.com/in/hovav/)
